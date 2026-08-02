@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Transactions — FraudGuard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/css/style.css"></head><body>
+<script src="/js/layout.js"></script>
+<script>
+renderLayout('transactions','All Transactions');
+document.getElementById('page').innerHTML = `
+  <div class="card">
+    <div class="section-head">
+      <div class="row">
+        <div class="search"><input id="q" placeholder="Search account / user / merchant / location"></div>
+        <label class="row" style="gap:6px;color:var(--muted);font-size:13px">
+          <input type="checkbox" id="susOnly" style="width:auto"> Only suspicious</label>
+      </div>
+      <a class="btn" href="/add-transaction.html">+ New Transaction</a>
+    </div>
+    <div style="overflow-x:auto"><table><thead><tr>
+      <th>Time</th><th>Account</th><th>User</th><th>Type</th><th>Amount</th>
+      <th>Location</th><th>Merchant</th><th>Risk</th><th>Status</th><th></th>
+    </tr></thead><tbody id="body"></tbody></table></div>
+  </div>`;
+async function load(){
+  const q = document.getElementById('q').value;
+  const sus = document.getElementById('susOnly').checked ? '1':'';
+  const rows = await api(`/transactions?search=${encodeURIComponent(q)}&suspicious=${sus}`);
+  document.getElementById('body').innerHTML = rows.map(t=>`
+    <tr><td>${fmtDate(t.txn_time)}</td><td>${t.account_number}</td><td>${t.user_name}</td>
+    <td><span class="badge muted">${t.txn_type}</span></td><td>${fmtMoney(t.amount)}</td>
+    <td>${t.location||'-'}</td><td>${t.merchant||'-'}</td>
+    <td>${riskBadge(t.risk_score)}</td>
+    <td>${t.is_suspicious?'<span class="badge danger">SUSPICIOUS</span>':'<span class="badge ok">OK</span>'}</td>
+    <td><button class="btn ghost sm" onclick="del(${t.id})">Delete</button></td></tr>`).join('')
+    || '<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:40px">No transactions</td></tr>';
+}
+async function del(id){ if(!confirm('Delete this transaction?'))return;
+  await api('/transactions/'+id,{method:'DELETE'}); toast('Deleted'); load(); }
+document.getElementById('q').addEventListener('input', ()=>{ clearTimeout(window._t); window._t=setTimeout(load,300); });
+document.getElementById('susOnly').addEventListener('change', load);
+load();
+</script></body></html>

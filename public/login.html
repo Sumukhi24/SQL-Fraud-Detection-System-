@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><title>FraudGuard — Login</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/css/style.css"></head><body>
+<div class="login-wrap"><div class="login-card">
+  <div class="brand"><div class="logo">🛡️</div><div>FraudGuard</div></div>
+  <h2>Welcome back</h2>
+  <p class="sub">Sign in to the fraud detection console</p>
+  <form id="f" class="form" autocomplete="off">
+    <div><label>Username</label><input name="username" value="admin" required></div>
+    <div><label>Password</label><input name="password" type="password" value="admin123" required></div>
+    <div class="error" id="err"></div>
+    <button class="btn" type="submit" style="justify-content:center">Sign in →</button>
+    <p style="color:var(--muted);font-size:12px;text-align:center;margin:0">
+      Default: <b>admin</b> / <b>admin123</b>
+    </p>
+  </form>
+</div></div>
+<script>
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const err = document.getElementById('err'); err.textContent='';
+  const r = await fetch('/api/auth/login', {
+    method:'POST', credentials:'include',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({username:fd.get('username'),password:fd.get('password')}),
+  });
+  const data = await r.json();
+  if (!r.ok) { err.textContent = data.error || 'Login failed'; return; }
+  location.href = '/dashboard.html';
+});
+</script></body></html>

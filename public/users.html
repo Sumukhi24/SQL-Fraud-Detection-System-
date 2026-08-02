@@ -1,0 +1,85 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Users — FraudGuard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/css/style.css"></head><body>
+<script src="/js/layout.js"></script>
+<script>
+renderLayout('users','Users & Accounts');
+document.getElementById('page').innerHTML = `
+  <div class="grid cols-2">
+    <div class="card">
+      <div class="section-head"><h2>Add user</h2></div>
+      <form class="form" id="uf">
+        <div><label>Full name</label><input name="full_name" required></div>
+        <div><label>Email</label><input name="email" type="email" required></div>
+        <div><label>Phone</label><input name="phone"></div>
+        <div><label>Home city</label><input name="home_city" placeholder="e.g. Mumbai"></div>
+        <button class="btn">Create User</button>
+      </form>
+    </div>
+    <div class="card">
+      <div class="section-head"><h2>Add account</h2></div>
+      <form class="form" id="af">
+        <div><label>User</label><select name="user_id" id="userSel" required></select></div>
+        <div><label>Account number</label><input name="account_number" required></div>
+        <div><label>Type</label><select name="account_type">
+          <option>savings</option><option>current</option><option>credit</option></select></div>
+        <div><label>Opening balance</label><input name="balance" type="number" value="0"></div>
+        <button class="btn">Create Account</button>
+      </form>
+    </div>
+  </div>
+  <div class="card" style="margin-top:20px">
+    <div class="section-head"><h2>Users</h2></div>
+    <div style="overflow-x:auto"><table><thead><tr>
+      <th>Name</th><th>Email</th><th>Phone</th><th>City</th><th>Accounts</th><th>Balance</th><th></th>
+    </tr></thead><tbody id="ub"></tbody></table></div>
+  </div>
+  <div class="card" style="margin-top:20px">
+    <div class="section-head"><h2>Accounts</h2></div>
+    <div style="overflow-x:auto"><table><thead><tr>
+      <th>Account #</th><th>Owner</th><th>Type</th><th>Balance</th><th>Status</th><th></th>
+    </tr></thead><tbody id="ab"></tbody></table></div>
+  </div>`;
+async function load(){
+  const [users, accounts] = await Promise.all([api('/users'), api('/accounts')]);
+  document.getElementById('userSel').innerHTML = users.map(u=>`<option value="${u.id}">${u.full_name}</option>`).join('');
+  document.getElementById('ub').innerHTML = users.map(u=>`
+    <tr><td>${u.full_name}</td><td>${u.email}</td><td>${u.phone||'-'}</td><td>${u.home_city||'-'}</td>
+    <td>${u.account_count}</td><td>${fmtMoney(u.total_balance)}</td>
+    <td><button class="btn ghost sm" onclick="delUser(${u.id})">Delete</button></td></tr>`).join('');
+  document.getElementById('ab').innerHTML = accounts.map(a=>`
+    <tr><td>${a.account_number}</td><td>${a.user_name}</td><td>${a.account_type}</td>
+    <td>${fmtMoney(a.balance)}</td>
+    <td><span class="badge ${a.status==='active'?'ok':a.status==='frozen'?'danger':'muted'}">${a.status.toUpperCase()}</span></td>
+    <td><div class="row">
+      ${a.status!=='active'?`<button class="btn sm" onclick="setSt(${a.id},'active')">Unfreeze</button>`:
+        `<button class="btn danger sm" onclick="setSt(${a.id},'frozen')">Freeze</button>`}
+    </div></td></tr>`).join('');
+}
+async function delUser(id){ if(!confirm('Delete this user and all their accounts/transactions?'))return;
+  await api('/users/'+id,{method:'DELETE'}); toast('Deleted'); load(); }
+async function setSt(id,s){ await api('/accounts/'+id+'/status',{method:'PATCH',body:{status:s}}); toast('Updated'); load(); }
+
+document.getElementById('uf').addEventListener('submit', async e=>{
+  e.preventDefault();
+  try {
+    const result = await api('/users',{method:'POST',body:Object.fromEntries(new FormData(e.target))});
+    e.target.reset();
+    await load();
+    if (result && result.id) {
+      document.getElementById('userSel').value = result.id;
+    }
+    toast('User created');
+  } catch(err){ toast(err.message,'error'); }
+});
+document.getElementById('af').addEventListener('submit', async e=>{
+  e.preventDefault();
+  try {
+    await api('/accounts',{method:'POST',body:Object.fromEntries(new FormData(e.target))});
+    e.target.reset();
+    await load();
+    toast('Account created');
+  } catch(err){ toast(err.message,'error'); }
+});
+load();
+</script></body></html>

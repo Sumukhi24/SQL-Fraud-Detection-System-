@@ -1,0 +1,55 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Add Transaction — FraudGuard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/css/style.css"></head><body>
+<script src="/js/layout.js"></script>
+<script>
+renderLayout('add','Add New Transaction');
+document.getElementById('page').innerHTML = `
+  <div class="grid cols-2">
+    <div class="card">
+      <div class="section-head"><h2>Transaction details</h2></div>
+      <form class="form" id="f">
+        <div><label>Account</label><select name="account_id" id="acc" required></select></div>
+        <div><label>Type</label><select name="txn_type">
+          <option value="debit">Debit</option><option value="credit">Credit</option>
+          <option value="transfer">Transfer</option><option value="withdrawal">Withdrawal</option>
+        </select></div>
+        <div><label>Amount (₹)</label><input name="amount" type="number" step="0.01" min="1" required></div>
+        <div><label>Location (city)</label><input name="location" placeholder="e.g. Mumbai"></div>
+        <div><label>Merchant</label><input name="merchant" placeholder="e.g. Amazon"></div>
+        <button class="btn" type="submit">Submit Transaction</button>
+      </form>
+    </div>
+    <div class="card">
+      <div class="section-head"><h2>Fraud detection result</h2></div>
+      <div id="result" style="color:var(--muted)">Submit a transaction to see the risk analysis.</div>
+    </div>
+  </div>`;
+(async ()=>{
+  const accounts = await api('/accounts');
+  document.getElementById('acc').innerHTML = accounts.map(a=>
+    `<option value="${a.id}">${a.account_number} — ${a.user_name} (${fmtMoney(a.balance)})${a.status!=='active'?' ['+a.status.toUpperCase()+']':''}</option>`
+  ).join('');
+})();
+document.getElementById('f').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const fd = Object.fromEntries(new FormData(e.target));
+  try {
+    const r = await api('/transactions',{method:'POST', body: fd});
+    const rs = r.risk_score;
+    const cls = rs>=80?'danger':rs>=50?'warn':rs>=25?'muted':'ok';
+    document.getElementById('result').innerHTML = `
+      <div style="text-align:center;padding:12px">
+        <div style="font-size:48px;font-weight:800;color:${rs>=80?'#ef4444':rs>=50?'#f59e0b':rs>=25?'#8b97c0':'#10b981'}">${rs}</div>
+        <div style="color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.1em">Risk Score</div>
+        <div style="margin-top:14px">${r.is_suspicious?'<span class="badge danger">SUSPICIOUS — alert created</span>':'<span class="badge ok">Cleared</span>'}</div>
+      </div>
+      <div style="margin-top:16px"><b>Reasons:</b><ul style="color:var(--muted);margin:8px 0 0 18px;padding:0">
+        ${(r.reasons.length?r.reasons:['No risk flags']).map(x=>`<li>${x}</li>`).join('')}
+      </ul></div>
+      ${rs>=80?'<p style="color:#f87171;margin-top:14px">⚠️ Account has been automatically <b>frozen</b>.</p>':''}`;
+    toast('Transaction recorded');
+    e.target.reset();
+  } catch(err){ toast(err.message,'error'); }
+});
+</script></body></html>

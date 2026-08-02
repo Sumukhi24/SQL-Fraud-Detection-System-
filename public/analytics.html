@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Analytics — FraudGuard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head><body>
+<script src="/js/layout.js"></script>
+<script>
+renderLayout('analytics','Analytics');
+document.getElementById('page').innerHTML = `
+  <div class="grid cols-2">
+    <div class="card"><div class="section-head"><h2>Daily volume (14d)</h2></div><canvas id="c1" height="140"></canvas></div>
+    <div class="card"><div class="section-head"><h2>Transactions by type</h2></div><canvas id="c2" height="140"></canvas></div>
+  </div>
+  <div class="card" style="margin-top:20px">
+    <div class="section-head"><h2>Top accounts by risk</h2></div>
+    <div style="overflow-x:auto"><table><thead><tr>
+      <th>User</th><th>Account</th><th>Transactions</th><th>Suspicious</th><th>Avg Risk</th>
+    </tr></thead><tbody id="b"></tbody></table></div>
+  </div>`;
+(async ()=>{
+  const [daily, byType, top] = await Promise.all([
+    api('/analytics/daily'), api('/analytics/by-type'), api('/analytics/top-risk')
+  ]);
+  new Chart(document.getElementById('c1'),{type:'bar',
+    data:{labels:daily.map(d=>new Date(d.d).toLocaleDateString('en-IN',{month:'short',day:'numeric'})),
+      datasets:[{label:'Volume (₹)',data:daily.map(d=>d.volume),backgroundColor:'#3b82f6'}]},
+    options:{plugins:{legend:{labels:{color:'#e6ecff'}}},
+      scales:{x:{ticks:{color:'#8b97c0'},grid:{color:'#243155'}},
+              y:{ticks:{color:'#8b97c0'},grid:{color:'#243155'}}}}});
+  new Chart(document.getElementById('c2'),{type:'pie',
+    data:{labels:byType.map(t=>t.txn_type),datasets:[{data:byType.map(t=>t.c),
+      backgroundColor:['#3b82f6','#10b981','#f59e0b','#8b5cf6','#ef4444'],borderColor:'#1a2547',borderWidth:2}]},
+    options:{plugins:{legend:{position:'bottom',labels:{color:'#e6ecff'}}}}});
+  document.getElementById('b').innerHTML = top.map(r=>`
+    <tr><td>${r.full_name}</td><td>${r.account_number}</td><td>${r.txns}</td>
+    <td>${r.suspicious||0}</td><td>${riskBadge(Math.round(r.avg_risk||0))}</td></tr>`).join('');
+})();
+</script></body></html>

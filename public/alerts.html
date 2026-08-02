@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Fraud Alerts — FraudGuard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/css/style.css"></head><body>
+<script src="/js/layout.js"></script>
+<script>
+renderLayout('alerts','Fraud Alerts');
+document.getElementById('page').innerHTML = `
+  <div class="card">
+    <div class="section-head"><h2>All alerts</h2></div>
+    <div style="overflow-x:auto"><table><thead><tr>
+      <th>Time</th><th>User</th><th>Account</th><th>Amount</th><th>Location</th>
+      <th>Risk</th><th>Reason</th><th>Status</th><th></th>
+    </tr></thead><tbody id="body"></tbody></table></div>
+  </div>`;
+async function load(){
+  const rows = await api('/alerts');
+  document.getElementById('body').innerHTML = rows.map(a=>`
+    <tr><td>${fmtDate(a.created_at)}</td><td>${a.user_name}</td><td>${a.account_number}</td>
+    <td>${fmtMoney(a.amount)}</td><td>${a.location||'-'}</td>
+    <td>${riskBadge(a.risk_score)}</td><td style="max-width:260px">${a.reason}</td>
+    <td><span class="badge ${a.status==='open'?'warn':a.status==='reviewed'?'ok':'muted'}">${a.status.toUpperCase()}</span></td>
+    <td><div class="row">
+      ${a.status!=='reviewed'?`<button class="btn sm" onclick="setStatus(${a.id},'reviewed')">Review</button>`:''}
+      ${a.status!=='dismissed'?`<button class="btn ghost sm" onclick="setStatus(${a.id},'dismissed')">Dismiss</button>`:''}
+    </div></td></tr>`).join('')
+    || '<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:40px">🎉 No alerts. All clear.</td></tr>';
+}
+async function setStatus(id,status){
+  await api('/alerts/'+id+'/status',{method:'PATCH',body:{status}}); toast('Updated'); load();
+}
+load(); setInterval(load,15000);
+</script></body></html>
